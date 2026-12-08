@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10243a">
+<title>My Tipper Account</title>
+<style>
+:root{--navy:#10243a;--blue:#2166b1;--bg:#f3f6fa;--muted:#687789;--line:#e3e9f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:16px system-ui,-apple-system,Segoe UI,sans-serif;color:#172536}
+header{background:var(--navy);color:white;padding:22px 18px 20px}header h1{margin:0;font-size:22px}header p{margin:5px 0 0;color:#c8d4e1;font-size:13px}
+main{max-width:760px;margin:auto;padding:16px}.vehicles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vehicle,.panel,.stat{background:white;border:1px solid var(--line);border-radius:15px;padding:15px}
+.vehicle{cursor:pointer;text-align:left;color:inherit}.vehicle.active{border:2px solid var(--blue);padding:14px;background:#f8fbff}
+.vehicle strong{display:block;font-size:14px}.vehicle span{font-size:12px;color:var(--muted)}
+.total{font-size:22px;font-weight:750;margin-top:7px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.stat small{color:var(--muted)}.stat b{display:block;font-size:21px;margin-top:4px}
+.panel{margin-top:13px}.panel h2{font-size:17px;margin:0 0 13px}
+label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
+input{width:100%;padding:12px;border:1px solid #cfd8e3;border-radius:10px;font:inherit;background:white}
+button{border:0;border-radius:10px;padding:12px 15px;font:650 14px system-ui;cursor:pointer}
+.primary{background:var(--blue);color:white;width:100%;margin-top:14px}
+.secondary{background:#eaf1f8;color:#183b60}.entry{border-top:1px solid var(--line);padding:12px 0}.entry:first-child{border-top:0}
+.entrytop{display:flex;justify-content:space-between;gap:10px}.entry b{font-size:15px}.entry small{color:var(--muted)}
+.amount{font-weight:750;white-space:nowrap}.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.note{font-size:12px;color:#7b5b20;background:#fff6df;border:1px solid #f0dfad;padding:11px;border-radius:10px;margin-top:13px;line-height:1.45}
+.empty{color:var(--muted);font-size:14px;padding:12px 0}
+@media(max-width:420px){.vehicles{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+</style></head>
+<body>
+<header><h1>🚛 MY TIPPER ACCOUNT</h1><p>Daily rental record · Two vehicle accounts</p></header>
+<main>
+<div class="vehicles">
+<button class="vehicle active" id="v0" onclick="selectVehicle(0)"><strong>TIPPER 1</strong><span>TR01 AM 1831</span><div class="total" id="t0">₹0</div></button>
+<button class="vehicle" id="v1" onclick="selectVehicle(1)"><strong>TIPPER 2</strong><span>TR01 AD 1749</span><div class="total" id="t1">₹0</div></button>
+</div>
+<div class="stats">
+<div class="stat"><small>Selected vehicle total</small><b id="selectedTotal">₹0</b></div>
+<div class="stat"><small>Both vehicles total</small><b id="allTotal">₹0</b></div>
+</div>
+<section class="panel">
+<h2 id="formTitle">Add rental · TR01 AM 1831</h2>
+<form id="rentalForm">
+<label for="date">Date</label><input id="date" type="date" required>
+<label for="customer">Customer name</label><input id="customer" maxlength="80" placeholder="Enter customer name" required>
+<label for="location">Work location / destination</label><input id="location" maxlength="100" placeholder="Enter place" required>
+<label for="amount">Rental amount (₹)</label><input id="amount" type="number" min="0" step="0.01" placeholder="Enter amount" required>
+<button class="primary" type="submit">SAVE RENTAL</button>
+</form></section>
+<section class="panel">
+<h2>Rental history</h2><div id="history" class="empty">No rental entries yet.</div>
+<div class="tools"><button class="secondary" onclick="exportCsv()">Export CSV</button><button class="secondary" onclick="clearEntries()">Clear all records</button></div>
+</section>
+<div class="note"><b>Prototype storage notice:</b> This first version saves records only in this browser on this phone. It does NOT yet have mobile OTP login or cloud backup. Do not rely on it as your only copy. Export CSV regularly until the secure cloud version is connected.</div>
+</main>
+<script>
+const vehicles=[{plate:"TR01 AM 1831"},{plate:"TR01 AD 1749"}];
+let current=0, records=JSON.parse(localStorage.getItem("tipperRecords")||"[]");
+const money=n=>"₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+function selectVehicle(i){current=i;document.querySelectorAll(".vehicle").forEach((e,j)=>e.classList.toggle("active",j===i));document.getElementById("formTitle").textContent="Add rental · "+vehicles[i].plate;render()}
+function save(){localStorage.setItem("tipperRecords",JSON.stringify(records))}
+function render(){
+ const sums=[0,0];records.forEach(r=>sums[r.vehicle]+=Number(r.amount));
+ document.getElementById("t0").textContent=money(sums[0]);document.getElementById("t1").textContent=money(sums[1]);
+ document.getElementById("selectedTotal").textContent=money(sums[current]);document.getElementById("allTotal").textContent=money(sums[0]+sums[1]);
+ const list=records.map((r,i)=>({...r,index:i})).filter(r=>r.vehicle===current).sort((a,b)=>b.date.localeCompare(a.date));
+ const h=document.getElementById("history");
+ if(!list.length){h.className="empty";h.textContent="No rental entries for this vehicle yet.";return}
+ h.className="";
+ h.innerHTML=list.map(r=>`<div class="entry"><div class="entrytop"><div><b>${esc(r.customer)}</b><br><small>${esc(r.location)} · ${esc(r.date)}</small></div><div class="amount">${money(r.amount)}</div></div><div class="tools"><button class="secondary" onclick="deleteEntry(${r.index})">Delete</button></div></div>`).join("");
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+document.getElementById("rentalForm").addEventListener("submit",e=>{e.preventDefault();records.push({vehicle:current,date:date.value,customer:customer.value.trim(),location:location.value.trim(),amount:Number(amount.value)});save();e.target.reset();date.value=new Date().toISOString().slice(0,10);render()});
+function deleteEntry(i){if(confirm("Delete this rental record?")){records.splice(i,1);save();render()}}
+function clearEntries(){if(confirm("Delete ALL rental records from this browser? This cannot be undone.")){records=[];save();render()}}
+function exportCsv(){const rows=[["Vehicle","Registration","Date","Customer","Location","Amount"],...records.map(r=>[r.vehicle+1,vehicles[r.vehicle].plate,r.date,r.customer,r.location,r.amount])];const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\r\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="my-tipper-rental-records.csv";a.click();URL.revokeObjectURL(a.href)}
+date.value=new Date().toISOString().slice(0,10);render();
+</script></body></html>
